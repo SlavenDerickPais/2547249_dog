@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Catalog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-blue-700">Movie Catalog</h1>
+        </header>
+
+        <!-- Message Box -->
+        <div id="message-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 transition-transform duration-300 ease-in-out transform -translate-y-full">
+            <div id="message-content" class="bg-green-500 text-white p-4 rounded-lg shadow-lg"></div>
+        </div>
+
+        <!-- Add/Edit Movie Form -->
+        <div id="form-section" class="bg-white p-6 rounded-xl shadow-lg mb-8 max-w-2xl mx-auto">
+            <h2 id="form-title" class="text-2xl font-semibold mb-6 text-center">Add a New Movie</h2>
+            <form id="movie-form" class="space-y-4">
+                <div>
+                    <label for="title" class="block text-sm font-medium text-gray-700">Title</label>
+                    <input type="text" id="title" name="title" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border-2">
+                </div>
+                <div>
+                    <label for="director" class="block text-sm font-medium text-gray-700">Director</label>
+                    <input type="text" id="director" name="director" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border-2">
+                </div>
+                <div>
+                    <label for="genre" class="block text-sm font-medium text-gray-700">Genre</label>
+                    <input type="text" id="genre" name="genre" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border-2">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="release_year" class="block text-sm font-medium text-gray-700">Release Year</label>
+                        <input type="number" id="release_year" name="release_year" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border-2">
+                    </div>
+                    <div>
+                        <label for="rating" class="block text-sm font-medium text-gray-700">Rating</label>
+                        <input type="number" step="0.1" id="rating" name="rating" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border-2">
+                    </div>
+                </div>
+                <div class="flex space-x-4">
+                    <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
+                        Save Movie
+                    </button>
+                    <button type="button" id="cancel-btn" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 transition-colors hidden">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Movie List -->
+        <div class="bg-white p-6 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-semibold mb-6 text-center">Movie List</h2>
+            <div id="movie-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Movie cards will be rendered here -->
+            </div>
+            <div id="empty-list" class="text-center text-gray-500 mt-8 hidden">
+                No movies found. Add one above!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/movies'; // Update this for deployment
+
+        const form = document.getElementById('movie-form');
+        const formTitle = document.getElementById('form-title');
+        const movieList = document.getElementById('movie-list');
+        const emptyList = document.getElementById('empty-list');
+        const messageBox = document.getElementById('message-box');
+        const messageContent = document.getElementById('message-content');
+        const cancelBtn = document.getElementById('cancel-btn');
+
+        let isEditMode = false;
+        let currentMovieId = null;
+
+        // --- Helper Functions ---
+
+        function showMessage(message, type = 'success') {
+            messageContent.textContent = message;
+            messageContent.className = `p-4 rounded-lg shadow-lg ${type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`;
+            messageBox.style.transform = 'translate(-50%, 0)';
+            setTimeout(() => {
+                messageBox.style.transform = 'translate(-50%, -100%)';
+            }, 3000);
+        }
+
+        function renderMovieCard(movie) {
+            return `
+                <div class="bg-gray-50 p-6 rounded-lg shadow-md flex flex-col justify-between transform hover:scale-105 transition-transform duration-300">
+                    <div>
+                        <h3 class="text-xl font-bold text-blue-800">${movie.title}</h3>
+                        <p class="text-gray-600 mt-1">**Director:** ${movie.director}</p>
+                        <p class="text-gray-600">**Genre:** ${movie.genre}</p>
+                        <p class="text-gray-600">**Year:** ${movie.release_year || 'N/A'}</p>
+                        <p class="text-gray-600">**Rating:** ${movie.rating || 'N/A'}</p>
+                    </div>
+                    <div class="flex space-x-2 mt-4">
+                        <button onclick="editMovie(${movie.id})" class="flex-1 py-2 px-3 text-sm font-medium rounded-md text-white bg-yellow-500 hover:bg-yellow-600 transition-colors">Edit</button>
+                        <button onclick="deleteMovie(${movie.id}, '${movie.title}')" class="flex-1 py-2 px-3 text-sm font-medium rounded-md text-white bg-red-500 hover:bg-red-600 transition-colors">Delete</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function fetchMovies() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('Network response was not ok');
+                const movies = await response.json();
+                
+                movieList.innerHTML = movies.map(renderMovieCard).join('');
+
+                if (movies.length === 0) {
+                    emptyList.classList.remove('hidden');
+                } else {
+                    emptyList.classList.add('hidden');
+                }
+            } catch (error) {
+                console.error('Fetch error:', error);
+                showMessage('Failed to load movies. Please check your server.', 'error');
+            }
+        }
+
+        // --- Event Handlers ---
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const movieData = {
+                title: form.title.value,
+                director: form.director.value,
+                genre: form.genre.value,
+                release_year: form.release_year.value ? parseInt(form.release_year.value) : null,
+                rating: form.rating.value ? parseFloat(form.rating.value) : null,
+            };
+
+            const method = isEditMode ? 'PUT' : 'POST';
+            const url = isEditMode ? `${API_URL}/${currentMovieId}` : API_URL;
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(movieData),
+                });
+
+                if (!response.ok) throw new Error('Request failed');
+
+                showMessage(isEditMode ? 'Movie updated successfully!' : 'Movie added successfully!');
+                resetForm();
+                fetchMovies();
+
+            } catch (error) {
+                console.error('Form submission error:', error);
+                showMessage(isEditMode ? 'Failed to update movie.' : 'Failed to add movie.', 'error');
+            }
+        });
+
+        window.editMovie = (id) => {
+            const movieCard = document.querySelector(`[onclick="editMovie(${id})"]`).closest('div.bg-gray-50');
+            
+            // Populate the form with the movie's data
+            form.title.value = movieCard.querySelector('h3').textContent;
+            form.director.value = movieCard.querySelector('p:nth-child(2)').textContent.replace('Director: ', '');
+            form.genre.value = movieCard.querySelector('p:nth-child(3)').textContent.replace('Genre: ', '');
+            form.release_year.value = movieCard.querySelector('p:nth-child(4)').textContent.replace('Year: ', '');
+            form.rating.value = movieCard.querySelector('p:nth-child(5)').textContent.replace('Rating: ', '');
+
+            formTitle.textContent = 'Edit Movie';
+            cancelBtn.classList.remove('hidden');
+            isEditMode = true;
+            currentMovieId = id;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        
+        window.deleteMovie = async (id, title) => {
+            const confirmed = confirm(`Are you sure you want to delete "${title}"?`);
+            if (!confirmed) return;
+
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE',
+                });
+                if (!response.ok) throw new Error('Failed to delete movie');
+
+                showMessage('Movie deleted successfully!');
+                fetchMovies();
+            } catch (error) {
+                console.error('Delete error:', error);
+                showMessage('Failed to delete movie.', 'error');
+            }
+        };
+
+        cancelBtn.addEventListener('click', () => {
+            resetForm();
+        });
+
+        function resetForm() {
+            form.reset();
+            formTitle.textContent = 'Add a New Movie';
+            cancelBtn.classList.add('hidden');
+            isEditMode = false;
+            currentMovieId = null;
+        }
+
+        // Initial fetch on page load
+        window.onload = fetchMovies;
+    </script>
+
+</body>
+</html>
